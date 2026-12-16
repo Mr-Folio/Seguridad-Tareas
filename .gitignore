@@ -1,0 +1,13 @@
+# Claves privadas y credenciales (nunca subir al repositorio)
+*.pem
+*.ppk
+*.key
+*.json
+rclone.conf
+
+# Archivos temporales y del sistema
+.DS_Store
+Thumbs.db
+*~
+*.swp
+*.tmp
