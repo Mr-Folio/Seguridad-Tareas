@@ -229,3 +229,134 @@ rclone mount gdrive:ASIR-RA4 ~/Escritorio/rclone --vfs-cache-mode writes --daemo
 **Qué se hace en esta captura:** Comprobamos en paralelo que el montaje funciona correctamente: en el gestor de archivos (parte derecha) aparece montada la unidad `rclone` en `/home/2asird/Escritorio/rclone/` (`5,4 TB libre`) con la carpeta recién creada `HOLA`, y en el navegador web (parte izquierda) dentro de Google Drive (`Mi unidad > ASIR-RA4`) aparece reflejada inmediatamente esa misma carpeta `HOLA`, verificando la sincronización bidireccional.
 
 ![Paso 20: Comprobación del montaje local y carpeta HOLA sincronizada en Google Drive](./capturas/20_comprobacion_montaje_drive.png)
+
+---
+
+## Parte 4 — Configuración del remoto `dropbox` en `rclone`
+
+### Paso 21 — Iniciar `rclone config` y crear un nuevo remoto llamado `dropbox`
+
+```bash
+rclone config
+```
+*(En el menú: `n` para crear un nuevo remoto y `name> dropbox`)*
+
+**Qué se hace en esta captura:** Volvemos a ejecutar `rclone config` teniendo ya guardado el remoto `gdrive` (`Type: drive`). Seleccionamos la opción `n` (*New remote*) e introducimos `dropbox` como nombre del segundo remoto.
+
+![Paso 21: Inicio de configuración del remoto dropbox en rclone config](./capturas/21_dropbox_rclone_config_inicio.png)
+
+---
+
+### Paso 22 — Seleccionar Dropbox (`Storage> 13`) y autorización automática
+
+*(En el asistente: `Storage> 13`, `client_id>` vacío, `client_secret>` vacío, `Edit advanced config? n`, `Use auto config? y`)*
+
+**Qué se hace en esta captura:** Elegimos la opción `13` correspondiente a **Dropbox**. En este caso dejamos vacíos `client_id>` y `client_secret>` (pulsando Enter para usar los parámetros por defecto de `rclone`), respondemos `n` a la configuración avanzada y `y` a `Use auto config?` para abrir el navegador y autorizar la cuenta mediante OAuth.
+
+![Paso 22: Selección de Dropbox y parámetros de auto config](./capturas/22_dropbox_storage_13_autoconfig.png)
+
+---
+
+### Paso 23 — Autorización OAuth de Dropbox completada en el navegador
+
+- **Acción:** Iniciar sesión en Dropbox en el navegador y conceder permiso a `rclone`.
+
+**Qué se hace en esta captura:** Tras aprobar el acceso, Dropbox redirige al callback local de `rclone` (`localhost:53682/?code=...`) y el navegador muestra **`Success! All done. Please go back to rclone.`**, indicando que el token de acceso se ha recibido correctamente en la terminal.
+
+![Paso 23: Confirmación de autorización OAuth de Dropbox en el navegador](./capturas/23_dropbox_oauth_exito.png)
+
+---
+
+### Paso 24 — Confirmar y verificar ambos remotos guardados (`dropbox` y `gdrive`)
+
+*(En el asistente: `y` en `Yes this is OK`)*
+
+**Qué se hace en esta captura:** Confirmamos la creación del remoto con `y` y `rclone` actualiza la tabla **Current remotes**, mostrando que ya tenemos dos remotos configurados y listos: `dropbox` (tipo `dropbox`) y `gdrive` (tipo `drive`).
+
+![Paso 24: Lista de remotos con dropbox y gdrive configurados](./capturas/24_dropbox_remoto_guardado.png)
+
+---
+
+## Parte 5 — Cifrado de `rclone.conf` y verificación de los remotos
+
+### Paso 25 — Comprobar la versión instalada con `rclone version`
+
+```bash
+rclone version
+```
+
+**Qué se hace en esta captura:** Ejecutamos el subcomando `rclone version` (equivalente a `rclone --version`) para dejar constancia de la versión de `rclone` (`v1.60.1-DEV`), el sistema operativo (`ubuntu 26.04`), el kernel (`7.0.0-48-generic`) y la arquitectura (`amd64`).
+
+![Paso 25: Comprobación de versión con rclone version](./capturas/25_rclone_version_verificacion.png)
+
+---
+
+### Paso 26 — Comprobar que el fichero `rclone.conf` está cifrado con contraseña
+
+```bash
+cat ~/.config/rclone/rclone.conf
+```
+
+**Qué se hace en esta captura:** Mostramos el contenido de `~/.config/rclone/rclone.conf` tras proteger la configuración con contraseña (opción `s) Set configuration password` en `rclone config`). En lugar de mostrar los tokens OAuth en texto plano, aparece la cabecera **`# Encrypted rclone configuration File`** y **`RCLONE_ENCRYPT_V0:`** seguido de los datos cifrados.
+
+![Paso 26: Contenido cifrado de rclone.conf](./capturas/26_rclone_conf_cifrado.png)
+
+---
+
+### Paso 27 — Listar los remotos configurados (`rclone listremotes`)
+
+```bash
+rclone listremotes
+```
+
+**Qué se hace en esta captura:** Ejecutamos `rclone listremotes`. Al estar cifrado `rclone.conf`, el programa solicita primero la contraseña (`Enter configuration password:`) y, tras validarla, lista los dos remotos disponibles: `dropbox:` y `gdrive:`.
+
+![Paso 27: Listado de remotos con rclone listremotes](./capturas/27_rclone_listremotes.png)
+
+---
+
+### Paso 28 — Listar los directorios raíz de Google Drive (`rclone lsd gdrive:`)
+
+```bash
+rclone lsd gdrive:
+```
+
+**Qué se hace en esta captura:** Ejecutamos `rclone lsd gdrive:` (introduciendo la contraseña de configuración). Se listan todos los directorios principales de la cuenta de Google Drive (`2Asir`, `ASIR-RA4`, `Classroom`, `Cuaderno Practicas`, `Lengua`, `MD GTA`, `MD GTA V`, `Oposiciones`, `Pelis`) con su fecha de modificación.
+
+![Paso 28: Listado de carpetas en gdrive con rclone lsd](./capturas/28_rclone_lsd_gdrive.png)
+
+---
+
+### Paso 29 — Listar los directorios raíz de Dropbox (`rclone lsd dropbox:`)
+
+```bash
+rclone lsd dropbox:
+```
+
+**Qué se hace en esta captura:** Ejecutamos `rclone lsd dropbox:` para verificar el acceso a la nube de Dropbox. Tras introducir la contraseña de configuración, el comando responde sin errores (sin salida porque la carpeta raíz de Dropbox está vacía).
+
+![Paso 29: Comprobación de directorios en dropbox con rclone lsd](./capturas/29_rclone_lsd_dropbox.png)
+
+---
+
+### Paso 30 — Consultar cuota y espacio usado en Google Drive (`rclone about gdrive:`)
+
+```bash
+rclone about gdrive:
+```
+
+**Qué se hace en esta captura:** Consultamos con `rclone about gdrive:` la capacidad y el uso de almacenamiento de Google Drive: `Total: 5 TiB`, `Used: 64.907 GiB`, `Free: 4.928 TiB`, `Trashed: 243.496 KiB` y `Other: 8.464 GiB`.
+
+![Paso 30: Espacio y cuota de Google Drive con rclone about](./capturas/30_rclone_about_gdrive.png)
+
+---
+
+### Paso 31 — Consultar cuota y espacio usado en Dropbox (`rclone about dropbox:`)
+
+```bash
+rclone about dropbox:
+```
+
+**Qué se hace en esta captura:** Consultamos con `rclone about dropbox:` la cuota y espacio disponible en Dropbox: `Total: 2 GiB`, `Used: 0 B` y `Free: 2 GiB`, confirmando que ambos remotos están operativos y protegidos con cifrado de configuración.
+
+![Paso 31: Espacio y cuota de Dropbox con rclone about](./capturas/31_rclone_about_dropbox.png)

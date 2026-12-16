@@ -11,7 +11,7 @@ Este repositorio reúne las prácticas y tareas del bloque de Seguridad ordenada
 
 | Tarea | Título | Estado | Documentación |
 | :---: | :--- | :---: | :--- |
-| **1** | **Instalación, configuración OAuth y montaje de Google Drive con `rclone`** | Completada | [Ver Tarea 1 — rclone](./Tarea1-rclone/README.md) |
+| **1** | **Instalación, Google Drive (OAuth), Dropbox, cifrado de `rclone.conf` y verificación de remotos (31 pasos/capturas)** | Completada | [Ver Tarea 1 — rclone](./Tarea1-rclone/README.md) |
 | **2** | *Por añadir* | Pendiente | — |
 | **3** | *Por añadir* | Pendiente | — |
 | **4** | *Por añadir* | Pendiente | — |
