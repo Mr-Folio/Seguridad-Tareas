@@ -360,3 +360,184 @@ rclone about dropbox:
 **Qué se hace en esta captura:** Consultamos con `rclone about dropbox:` la cuota y espacio disponible en Dropbox: `Total: 2 GiB`, `Used: 0 B` y `Free: 2 GiB`, confirmando que ambos remotos están operativos y protegidos con cifrado de configuración.
 
 ![Paso 31: Espacio y cuota de Dropbox con rclone about](./capturas/31_rclone_about_dropbox.png)
+
+---
+
+## Parte 6 — Transferencias, copias nube-a-nube y sincronización (`copy`, `check`, `sync`, `--backup-dir`, `bisync`)
+
+### Paso 32 — Exportar la contraseña de configuración de `rclone` en memoria (`RCLONE_CONFIG_PASS`)
+
+```bash
+read -s -p "Password rclone: " RCLONE_CONFIG_PASS && export RCLONE_CONFIG_PASS && echo
+```
+
+**Qué se hace en esta captura:** Como `~/.config/rclone/rclone.conf` está cifrado, `read -s` lee de forma oculta (sin mostrar caracteres en pantalla ni dejarlos guardados en el historial de Bash) la contraseña y la exporta en la variable de entorno `RCLONE_CONFIG_PASS`. Así los siguientes comandos de `rclone` se ejecutan de forma desatendida sin volver a pedir la clave.
+
+![Paso 32: Exportación segura de la contraseña en RCLONE_CONFIG_PASS](./capturas/32_export_rclone_config_pass.png)
+
+---
+
+### Paso 33 — Generar archivos de prueba y subirlos a Google Drive (`rclone copy` y `rclone ls`)
+
+```bash
+mkdir -p /tmp/asir-ra4
+for i in $(seq -w 1 10); do echo "Fichero de texto $i" > /tmp/asir-ra4/doc_$i.txt; done
+for i in $(seq -w 1 5); do printf "id,valor\n%s,dato%s\n" "$i" "$i" > /tmp/asir-ra4/datos_$i.csv; done
+for i in $(seq -w 1 4); do head -c 100K /dev/urandom > /tmp/asir-ra4/binario_$i.bin; done
+head -c 60M /dev/urandom > /tmp/asir-ra4/grande_60MB.bin
+
+rclone copy /tmp/asir-ra4 gdrive:ASIR-RA4 -P
+rclone ls gdrive:ASIR-RA4
+```
+
+**Qué se hace en esta captura:** Creamos un conjunto de 20 ficheros locales en `/tmp/asir-ra4` (10 `.txt`, 5 `.csv`, 4 binarios de 100 KiB y 1 binario de 60 MiB), los copiamos a `gdrive:ASIR-RA4` mostrando el progreso con `-P` (`60.391 MiB` transferidos en `12.4s`, `20/20` al 100%) y comprobamos con `rclone ls gdrive:ASIR-RA4` su tamaño exacto y nombre en Google Drive.
+
+![Paso 33: Creación de archivos de prueba y copia hacia gdrive:ASIR-RA4](./capturas/33_crear_ficheros_y_copy_gdrive.png)
+
+---
+
+### Paso 34 — Listado en Google Drive con un documento nativo de Google Docs (`-1`)
+
+```bash
+rclone ls gdrive:ASIR-RA4
+```
+
+**Qué se hace en esta captura:** Volvemos a listar `gdrive:ASIR-RA4` tras añadir desde la web un documento nativo de Google Docs (`Documento sin título.docx`). `rclone ls` lo muestra con tamaño **`-1`** porque los documentos nativos de Google Workspace no tienen un tamaño fijo en bytes hasta que se exportan.
+
+![Paso 34: Listado en gdrive mostrando documento nativo de Google Docs con tamaño -1](./capturas/34_ls_gdrive_con_google_doc.png)
+
+---
+
+### Paso 35 — Copia nube-a-nube de Google Drive a Dropbox y comprobación (`rclone copy` y `rclone check`)
+
+```bash
+rclone copy gdrive:ASIR-RA4 dropbox:ASIR-RA4 -P
+rclone check gdrive:ASIR-RA4 dropbox:ASIR-RA4
+```
+
+**Qué se hace en esta captura:** Copiamos directamente los 21 ficheros desde Google Drive hasta Dropbox (`60.403 MiB` en `24.9s`) y ejecutamos `rclone check` para validar la integridad de la copia. `rclone check` reporta **`0 differences found`** y **`21 matching files`**, aunque muestra `<3>ERROR : No common hash found - not using a hash for checks` porque Google Drive usa MD5/SHA1/SHA256 y Dropbox utiliza su propio algoritmo de hash por bloques (`DropboxHash`), por lo que la comprobación se realiza por tamaño y existencia.
+
+![Paso 35: Copia nube a nube de gdrive a dropbox y verificación con check](./capturas/35_copy_y_check_gdrive_a_dropbox.png)
+
+---
+
+### Paso 36 — Borrado y modificación remota en el origen (`deletefile` y `rcat`)
+
+```bash
+rclone deletefile gdrive:ASIR-RA4/doc_01.txt
+rclone deletefile gdrive:ASIR-RA4/doc_02.txt
+echo "Contenido modificado en Drive" | rclone rcat gdrive:ASIR-RA4/doc_03.txt
+```
+
+**Qué se hace en esta captura:** Eliminamos dos ficheros en Google Drive (`doc_01.txt` y `doc_02.txt`) con `rclone deletefile` y sobrescribimos `doc_03.txt` directamente mediante entrada estándar con `rclone rcat` para preparar cambios reales antes de sincronizar con Dropbox.
+
+![Paso 36: Borrado de archivos con deletefile y edición remota con rcat](./capturas/36_deletefile_y_rcat_gdrive.png)
+
+---
+
+### Paso 37 — Simulación de sincronización unidireccional (`rclone sync --dry-run -v`)
+
+```bash
+rclone sync gdrive:ASIR-RA4 dropbox:ASIR-RA4 --dry-run -v
+```
+
+**Qué se hace en esta captura:** Simulamos un `sync` desde Google Drive hacia Dropbox usando `--dry-run -v` sin alterar ningún fichero todavía. `rclone` anticipa las operaciones exactas que haría para dejar el destino idéntico al origen: copiar `doc_03.txt` y `Documento sin título.docx` (*Skipped copy as --dry-run is set*) y borrar `doc_01.txt` y `doc_02.txt` (*Skipped delete as --dry-run is set*).
+
+![Paso 37: Simulación de rclone sync con --dry-run](./capturas/37_sync_dry_run.png)
+
+---
+
+### Paso 38 — Sincronización real entre Google Drive y Dropbox (`rclone sync -v`)
+
+```bash
+rclone sync gdrive:ASIR-RA4 dropbox:ASIR-RA4 -v
+```
+
+**Qué se hace en esta captura:** Ejecutamos la sincronización real sin `--dry-run`. En `6.9s` (`21` comprobaciones), `rclone` reemplaza `doc_03.txt`, copia `Documento sin título.docx` y elimina definitivamente `doc_01.txt` y `doc_02.txt` en Dropbox para igualar ambos directorios.
+
+![Paso 38: Ejecución real de rclone sync entre gdrive y dropbox](./capturas/38_sync_real.png)
+
+---
+
+### Paso 39 — Sincronización segura con papelera de respaldo (`--backup-dir`)
+
+```bash
+rclone deletefile gdrive:ASIR-RA4/doc_04.txt
+echo "Otro cambio para backup-dir" | rclone rcat gdrive:ASIR-RA4/doc_05.txt
+rclone sync gdrive:ASIR-RA4 dropbox:ASIR-RA4 --backup-dir dropbox:papelera-ra4 -v
+rclone ls dropbox:papelera-ra4
+```
+
+**Qué se hace en esta captura:** Borramos `doc_04.txt` y modificamos `doc_05.txt` en Google Drive, y sincronizamos hacia Dropbox añadiendo `--backup-dir dropbox:papelera-ra4`. En lugar de destruir los archivos afectados en destino, `rclone` mueve *server-side* tanto la versión anterior de `doc_05.txt` como el borrado `doc_04.txt` a `dropbox:papelera-ra4`, lo que comprobamos al final con `rclone ls dropbox:papelera-ra4` (`20 doc_04.txt` y `20 doc_05.txt`).
+
+![Paso 39: Sincronización con --backup-dir conservando archivos en papelera-ra4](./capturas/39_sync_backup_dir_papelera.png)
+
+---
+
+### Paso 40 — Inicialización de sincronización bidireccional (`rclone bisync --resync`)
+
+```bash
+rclone bisync gdrive:ASIR-RA4 dropbox:ASIR-RA4 --resync -v
+```
+
+**Qué se hace en esta captura:** Inicializamos la base de estado para sincronización bidireccional entre Google Drive (`Path1`) y Dropbox (`Path2`) usando `--resync`. `rclone bisync` alinea ambos extremos (`18/18` comprobaciones en `3.2s`) y finaliza con **`Bisync successful`**, generando los listados `.lst` de referencia en `~/.cache/rclone/bisync/`.
+
+![Paso 40: Inicialización de sincronización bidireccional con rclone bisync --resync](./capturas/40_bisync_resync_inicial.png)
+
+---
+
+### Paso 41 — Sincronización bidireccional con cambios en ambos lados (`rclone bisync`)
+
+```bash
+rclone bisync gdrive:ASIR-RA4 dropbox:ASIR-RA4 -v
+rclone ls gdrive:ASIR-RA4 | grep desde_
+rclone ls dropbox:ASIR-RA4 | grep desde_
+```
+
+**Qué se hace en esta captura:** Tras crear ficheros nuevos en ambos lados (`desde_drive.txt` en Google Drive y `desde_dropbox.txt` en Dropbox), ejecutamos `rclone bisync` sin `--resync`. Observamos que copia `desde_dropbox.txt` hacia Google Drive (`Path1`) y `desde_drive.txt` hacia Dropbox (`Path2`), por lo que el `rclone ls ... | grep desde_` final confirma que ambos ficheros existen en las dos nubes. También se aprecia el error al validar listados (`Ignoring incorrect line: -1 ... Documento sin título.docx` / `Bisync critical error`), motivado por el tamaño `-1` que reporta el documento nativo de Google Docs en `Path1`.
+
+![Paso 41: Propagación bidireccional con bisync entre gdrive y dropbox](./capturas/41_bisync_cambios_ambos_lados.png)
+
+---
+
+## Parte 7 — Rendimiento: Control de ancho de banda (`--bwlimit`) y paralelismo (`--transfers`)
+
+### Paso 42 — Comparativa de limitación de ancho de banda (`--bwlimit 512k` frente a `--bwlimit 2M`)
+
+```bash
+rclone copy /tmp/asir-ra4/grande_60MB.bin dropbox:test-bwlimit/512k --bwlimit 512k -P
+rclone copy /tmp/asir-ra4/grande_60MB.bin dropbox:test-bwlimit/2M --bwlimit 2M -P
+```
+
+**Qué se hace en esta captura:** Subimos el archivo de `60 MiB` (`grande_60MB.bin`) a Dropbox aplicando dos topes de velocidad distintos:
+- Con `--bwlimit 512k`, la transferencia se estabiliza en `477.851 KiB/s` y tarda **`2m2.2s`**.
+- Con `--bwlimit 2M`, sube a `1.848 MiB/s` y completa el envío en **`31.8s`** (casi 4 veces más rápido), demostrando el control de caudal para no saturar la red.
+
+![Paso 42: Comparativa de velocidad con --bwlimit 512k vs 2M](./capturas/42_bwlimit_512k_vs_2M.png)
+
+---
+
+### Paso 43 — Limitación horaria dinámica (`--bwlimit "08:00,512k 15:00,off"`)
+
+```bash
+rclone copy gdrive:ASIR-RA4 dropbox:ASIR-RA4 --bwlimit "08:00,512k 15:00,off" --dry-run -v
+```
+
+**Qué se hace en esta captura:** Probamos la programación de ancho de banda por franjas horarias (`08:00` a `15:00` limitado a `512 KiB/s`, y sin límite `off` a partir de las `15:00`). En la salida de registro queda reflejado **`Starting bandwidth limiter at 512Ki Byte/s`** al encontrarse dentro del horario laboral restringido.
+
+![Paso 43: Prueba de límite de ancho de banda por franja horaria](./capturas/43_bwlimit_franja_horaria.png)
+
+---
+
+### Paso 44 — Comparativa de transferencias paralelas (`--transfers 1` frente a `--transfers 8`)
+
+```bash
+rclone copy /tmp/asir-ra4 dropbox:test-transfers/t1 --exclude grande_60MB.bin --transfers 1 -P
+rclone copy /tmp/asir-ra4 dropbox:test-transfers/t8 --exclude grande_60MB.bin --transfers 8 -P
+```
+
+**Qué se hace en esta captura:** Excluimos el fichero de 60 MiB (`--exclude grande_60MB.bin`) para medir el rendimiento subiendo los 19 archivos pequeños (`400.278 KiB` en total):
+- Con `--transfers 1` (secuencial, 1 archivo cada vez), tarda **`38.9s`** (`6.052 KiB/s`).
+- Con `--transfers 8` (hasta 8 archivos simultáneos), reduce la latencia por archivo y termina en **`8.0s`** (`57.182 KiB/s`), casi 5 veces más rápido.
+
+![Paso 44: Comparativa de paralelismo con --transfers 1 vs 8](./capturas/44_transfers_1_vs_8.png)
