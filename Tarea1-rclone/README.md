@@ -541,3 +541,123 @@ rclone copy /tmp/asir-ra4 dropbox:test-transfers/t8 --exclude grande_60MB.bin --
 - Con `--transfers 8` (hasta 8 archivos simultáneos), reduce la latencia por archivo y termina en **`8.0s`** (`57.182 KiB/s`), casi 5 veces más rápido.
 
 ![Paso 44: Comparativa de paralelismo con --transfers 1 vs 8](./capturas/44_transfers_1_vs_8.png)
+
+---
+
+## Parte 8 — Cifrado de archivos en la nube con remoto `crypt` (`seguro:`)
+
+### Paso 45 — Subida y comprobación de cifrado transparente sobre Dropbox (`seguro:` vs `dropbox:cifrado`)
+
+```bash
+for i in 1 2 3; do echo "Archivo secreto $i" | rclone rcat seguro:secreto_$i.txt; done
+rclone ls seguro:
+rclone ls dropbox:cifrado
+```
+
+**Qué se hace en esta captura:** Enviamos tres ficheros (`secreto_1.txt`, `secreto_2.txt`, `secreto_3.txt`) mediante `rclone rcat` al remoto cifrado `seguro:` (tipo `crypt` apuntando a `dropbox:cifrado`). Al listar con `rclone ls seguro:`, `rclone` descifra los nombres al vuelo y muestra `18 secreto_1.txt`, `18 secreto_2.txt` y `18 secreto_3.txt`; en cambio, al listar directamente el almacenamiento subyacente (`rclone ls dropbox:cifrado`), comprobamos que tanto los nombres como el contenido quedan totalmente cifrados en Dropbox (`66 03nooc4ds4ko1rkq3aumcs2dak`, `66 tvdo4p4jqfbuee2j38a35o7fb0`, `66 vvs32icfjr84j26n81hmrafo00`).
+
+![Paso 45: Comparación de archivos descifrados en seguro: frente a cifrados en dropbox:cifrado](./capturas/45_crypt_remoto_seguro_dropbox.png)
+
+---
+
+## Parte 9 — Publicación de remotos (`serve http`, `serve webdav`) e Interfaz Web (`rcd --rc-web-gui`)
+
+### Paso 46 — Publicar Google Drive como servidor HTTP de solo lectura con autenticación
+
+```bash
+rclone serve http gdrive:ASIR-RA4 --addr :8080 --read-only --user asir --pass 1234
+```
+
+**Qué se hace en esta captura:** Lanzamos un servidor HTTP embebido con `rclone serve http` exponiendo la carpeta remota `gdrive:ASIR-RA4` en el puerto `8080`, protegido en modo solo lectura (`--read-only`) y con autenticación básica HTTP (`--user asir --pass 1234`).
+
+![Paso 46: Arranque de rclone serve http en el puerto 8080](./capturas/46_serve_http_gdrive.png)
+
+---
+
+### Paso 47 — Verificación en el navegador del listado HTTP (`http://172.26.19.58:8080`)
+
+- **Acción:** Acceder desde el navegador web a `http://172.26.19.58:8080` e iniciar sesión con las credenciales configuradas (`asir` / `1234`).
+
+**Qué se hace en esta captura:** Comprobamos en el navegador que el servidor HTTP de `rclone` muestra el índice navegable de `gdrive:ASIR-RA4` con todos los ficheros (`binario_1..4.bin`, `datos_1..5.csv`, `desde_drive.txt`, `desde_dropbox.txt`, `doc_03..10.txt`, `Documento sin título.docx` y `grande_60MB.bin`), su tamaño y fecha de modificación.
+
+![Paso 47: Navegador accediendo al servidor HTTP de rclone en el puerto 8080](./capturas/47_navegador_serve_http_8080.png)
+
+---
+
+### Paso 48 — Publicar Dropbox por WebDAV y montarlo desde el gestor de archivos (Nautilus)
+
+```bash
+rclone serve webdav dropbox:ASIR-RA4 --addr :8080 --user asir --pass 1234
+```
+
+**Qué se hace en esta captura:** Exponemos `dropbox:ASIR-RA4` mediante el protocolo **WebDAV** en el puerto `8080` (`WebDav Server started on http://[::]:8080/`) y, en la ventana inferior del gestor de archivos **Archivos** (Nautilus), conectamos a `dav://172.26.19.58:8080` para explorar y operar con todos los ficheros de Dropbox como si fuera una carpeta local de red.
+
+![Paso 48: Servidor WebDAV con rclone y acceso gráfico desde Archivos](./capturas/48_serve_webdav_dropbox_nautilus.png)
+
+---
+
+### Paso 49 — Arrancar la interfaz web oficial de `rclone` (`rclone rcd --rc-web-gui`)
+
+```bash
+rclone rcd --rc-web-gui --rc-user asir --rc-pass 1234
+```
+
+**Qué se hace en esta captura:** Iniciamos el demonio de control remoto con interfaz web (`--rc-web-gui`). Como es la primera ejecución, `rclone` descarga automáticamente el paquete `rclone-webui-react` (`v2.0.5`, `4.763.452` bytes), lo descomprime en `~/.cache/rclone/webui/` y levanta el panel web protegido con usuario/contraseña en **`http://localhost:5572/`**.
+
+![Paso 49: Descarga automática y arranque de la Web GUI de rclone en el puerto 5572](./capturas/49_rcd_web_gui_arranque.png)
+
+---
+
+### Paso 50 — Exploración gráfica de remotos desde la Web GUI (`localhost:5572`)
+
+- **Acción:** Abrir `http://localhost:5572/#/remoteExplorer` e iniciar sesión en la Web GUI con `asir` / `1234`.
+
+**Qué se hace en esta captura:** Visualizamos la pestaña **Explorer** de `rclone` abierta sobre el remoto **`gdrive:/`**, mostrando las carpetas de la nube (`2Asir` y `ASIR-RA4`), sus fechas y acciones rápidas sin necesidad de usar la línea de comandos.
+
+![Paso 50: Explorador gráfico de gdrive en la Web GUI de rclone](./capturas/50_rclone_web_gui_explorer.png)
+
+---
+
+## Parte 10 — Automatización de copias diarias con `systemd --user` (`service` + `timer`)
+
+### Paso 51 — Creación del servicio y temporizador diario, ejecución de prueba y verificación del log
+
+```bash
+mkdir -p ~/.config/systemd/user
+
+cat <<EOF > ~/.config/systemd/user/rclone-backup.service
+[Unit]
+Description=Copia diaria de Google Drive a Dropbox con rclone
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/rclone/rclone.env
+ExecStart=$(which rclone) copy gdrive:ASIR-RA4 dropbox:ASIR-RA4 --log-file=%h/rclone-backup.log --log-level INFO
+EOF
+
+cat <<EOF > ~/.config/systemd/user/rclone-backup.timer
+[Unit]
+Description=Temporizador diario para copia rclone
+
+[Timer]
+OnCalendar=*-*-* 22:00:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+
+systemctl --user daemon-reload
+systemctl --user enable --now rclone-backup.timer
+systemctl --user start rclone-backup.service
+systemctl --user list-timers rclone-backup.timer
+cat ~/rclone-backup.log
+```
+
+**Qué se hace en esta captura:** Creamos la pareja de unidades de usuario de `systemd`:
+- `rclone-backup.service` (`Type=oneshot`): lee la contraseña de `~/.config/rclone/rclone.env` mediante `EnvironmentFile` y ejecuta `rclone copy gdrive:ASIR-RA4 dropbox:ASIR-RA4` registrando la salida en `~/rclone-backup.log`.
+- `rclone-backup.timer`: programa la ejecución diaria a las **`22:00:00`** (`OnCalendar=*-*-* 22:00:00`, con `Persistent=true` para recuperar copias pendientes si el equipo estaba apagado).
+Finalmente recargamos `systemd --user`, habilitamos el timer, lanzamos una ejecución manual con `start rclone-backup.service`, comprobamos en `list-timers` la próxima ejecución programada (`Fri 2026-12-18 22:00:00 CET`) y verificamos en `~/rclone-backup.log` que la tarea finalizó sin errores (`Checks: 20 / 20, 100%`, `1.5s`).
+
+![Paso 51: Servicio y timer systemd --user para copia diaria automática y log de verificación](./capturas/51_systemd_user_backup_timer_log.png)

@@ -11,7 +11,7 @@ Este repositorio reúne las prácticas y tareas del bloque de Seguridad ordenada
 
 | Tarea | Título | Estado | Documentación |
 | :---: | :--- | :---: | :--- |
-| **1** | **Instalación, Google Drive (OAuth), Dropbox, cifrado, sincronización (`copy`/`sync`/`bisync`) y rendimiento (44 pasos/capturas)** | En progreso *(falta último bloque)* | [Ver Tarea 1 — rclone](./Tarea1-rclone/README.md) |
+| **1** | **Instalación, Google Drive (OAuth), Dropbox, cifrado (`rclone.conf` y `crypt`), `sync`/`bisync`, rendimiento, `serve`/WebGUI y backup con `systemd` (51 pasos/capturas)** | Completada | [Ver Tarea 1 — rclone](./Tarea1-rclone/README.md) |
 | **2** | *Por añadir* | Pendiente | — |
 | **3** | *Por añadir* | Pendiente | — |
 | **4** | *Por añadir* | Pendiente | — |
